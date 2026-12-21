@@ -1,32 +1,144 @@
-<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>LabTwin · Simulation respiratoire</title>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LabTwin · Simulation de passations</title>
 <style>
-*{box-sizing:border-box}body{background:#080e19;color:#ebf3ff;margin:0 auto;width:min(1180px,93%);font:15px Arial,sans-serif;--c:#52ead6;--l:#273449}header,section,label,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}header{padding:24px 0;border-bottom:1px solid var(--l)}strong{font-size:24px;letter-spacing:-1px}i,output{color:var(--c);font-style:normal}small,output,button,footer{font:12px monospace;letter-spacing:.5px}small,footer,p{color:#a7b9d1;line-height:1.55}h1{font-size:clamp(28px,4vw,47px);letter-spacing:-1.6px;margin:12px 0}section{margin:36px 0 24px;flex-wrap:wrap}main{display:grid;grid-template-columns:1fr 300px;gap:16px}article,aside{border:1px solid var(--l);border-radius:14px;background:#101b2c;padding:22px;min-width:0}button{border:0;border-radius:6px;padding:13px 17px;background:var(--c);color:#082328;cursor:pointer;font-weight:bold}button:hover{filter:brightness(1.15)}label{margin-top:19px;font-size:14px}input{width:100%;margin:12px 0;accent-color:var(--c)}canvas{width:100%;height:315px;margin:20px 0}b{display:block;font:clamp(18px,3vw,32px) monospace;margin:7px 0}footer{flex-wrap:wrap}p{max-width:85ch;font-size:14px}aside button{background:#263950;color:white;width:100%;margin-top:15px}@media(max-width:800px){main{grid-template-columns:1fr}article{padding:14px}header small{font-size:10px}}
-</style>
-<header><strong><i>∿∿</i> LabTwin</strong><small><i>●</i> SIMULATION LOCALE　/　0.1</small></header>
-<section><div><small>SOFT　/　SYNCHRONISATION RESPIRATOIRE</small><h1>Chronogramme d’essai</h1></div><button id=csv>↓ Exporter les essais CSV</button></section>
-<main><article><footer><span><i>●</i> Respiration　 <span style="color:#ffb762">●</span> Stimulus</span><span id=windowTime></span></footer><canvas id=plot aria-label="Respiration synthétique, front descendant et durée du stimulus"></canvas><footer id=stats></footer><input aria-label="Essai affiché" type=range id=trial min=1 value=1><footer><span id=num></span><span>Déplacer pour parcourir les essais</span></footer></article><aside><small>PARAMÈTRES DU MODÈLE</small><form id=controls></form><button id=reset>Réinitialiser</button></aside></main>
-<p>Modèle simplifié et déterministe. Chaque essai attend le premier front descendant disponible, puis applique la latence choisie. Les durées de 500, 1 000 et 1 500 ms alternent. Le délai hors stimulation regroupe réponse et intervalle inter-essais, sauf après le dernier stimulus. Les pauses et la calibration sont exclues.</p>
-<details><summary>Comment lire le signal ?</summary><p>Le passage de la courbe sous zéro marque l’inspiration simulée. La bande orange indique la stimulation. La période des cycles varie selon une sinusoïde autour de 60 / fréquence. Les valeurs initiales servent d’exemple. Aucun appareil connecté ni signal mesuré.</p></details>
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;--bg:#081118;--panel:#101d27;--line:#283c48;--ink:#eef7ff;--muted:#a2b8c5;--mint:#5deac8;--orange:#ffaf62;--violet:#ada5ff;--plot:#0a151d;color-scheme:dark}
+body.light{--bg:#eef3f6;--ink:#112b36;--muted:#486273;--panel:#fff;--line:#d3dfe4;--mint:#00755f;--orange:#ac4c02;--violet:#5945ae;--plot:#f7fafb;color-scheme:light}
+header,nav,section,.row,.keys,.tools,label{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:17px max(4%,calc(50% - 650px));background:var(--panel)}strong{display:flex;align-items:center;font-size:23px;letter-spacing:-1px;gap:10px}strong svg{width:40px;height:40px}main{width:min(92%,1300px);margin:26px auto 60px}
+small,.mono,output,.keys{font:12px/1.6 ui-monospace,monospace;font-variant-numeric:tabular-nums}small{color:var(--muted);letter-spacing:1.15px;text-transform:uppercase}
+em,output,.active{color:var(--mint);font-style:normal}button,select{cursor:pointer;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:9px;font:600 14px system-ui;padding:10px 14px;min-height:42px}
+button:hover,select:hover{border-color:var(--mint)}button:disabled{opacity:.5;cursor:default}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:3px}
+#download{background:#5deac8;color:#082921;border:none}h1,h2,p{margin:0}h1{font-size:clamp(28px,3vw,39px);letter-spacing:-1.6px;line-height:1.3;margin:4px 0}h2{font-size:17px;letter-spacing:-.4px}
+nav{justify-content:flex-start;border-bottom:1px solid var(--line);margin:20px 0;gap:20px}nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--muted);padding:10px 3px}nav .active{border-color:currentColor}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 325px;gap:18px;align-items:start}
+article,aside,.kpi{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:20px;min-width:0}article+article{margin-top:16px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}.kpi{padding:16px 18px}.kpi b{display:block;font:600 clamp(21px,2.1vw,30px) ui-monospace,monospace;letter-spacing:-1px;margin:6px 0}
+p,details,.note{color:var(--muted);font-size:13px}.keys{justify-content:flex-start;gap:16px;margin:12px 0}.keys i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+canvas{display:block;width:100%;height:300px;background:var(--plot);border-radius:10px}#hist{height:170px;margin:16px 0}.seek{display:flex;align-items:center;gap:14px;margin:14px 0}.seek button{font-size:18px;padding:6px 13px}input{accent-color:var(--mint);width:100%;min-width:0;cursor:pointer;margin:8px 0}input[type=range]{height:22px}label{font-size:14px;margin-top:8px}output{font-size:14px;font-weight:bold}aside select{width:100%;margin:12px 0}aside h2{margin-bottom:10px}.tools{justify-content:flex-start;gap:7px}.tools button{flex:auto}
+details{border-top:1px solid var(--line);margin-top:16px;padding-top:14px}summary{cursor:pointer;color:var(--ink);font-weight:600}details p{margin:10px 0}table{width:100%;border-collapse:collapse;font-size:14px;white-space:nowrap}td,th{text-align:right;border-bottom:1px solid var(--line);padding:12px 8px}td:first-child,th:first-child{text-align:left}th{color:var(--muted);font-size:12px}.scroll{overflow:auto;max-height:460px;margin:10px 0}thead{position:sticky;top:0;background:var(--panel)}#save{margin-top:15px;width:100%;color:var(--mint)}[hidden]{display:none!important}.warning{color:var(--orange)}#comparison p{margin-top:12px}
+@media(max-width:950px){.layout{grid-template-columns:1fr}#params{display:block}main{margin-top:16px}article,aside{padding:14px}.kpi{padding:10px}.kpi small{font-size:10px;letter-spacing:0}.kpis{gap:6px}header{padding-block:12px}nav{gap:12px;justify-content:space-between;margin:10px 0 14px}nav button{font-size:13px}canvas{height:260px}}
+@media(min-width:951px){#params{display:none}}@media(max-width:540px){.kpi b{font-size:17px}.kpi{padding:10px 6px}.kpi p{font-size:11px}header small{display:none}.keys{gap:9px;font-size:11px}nav{gap:4px}nav button{font-size:12px}.row{gap:6px}.mono{font-size:11px}button{padding:9px 11px}#stats{align-items:flex-start}}
+</style></head>
+<body><header><strong><svg viewBox="0 0 44 44" fill="none" stroke="#092921" stroke-width="2.6" stroke-linejoin="round"><rect width="44" height="44" rx="13" fill="#5deac8" stroke="none"/><path d="M5 22h7l4-13 6 26 5-20 4 7h8"/><path d="M6 28h6m20 0h6" opacity=".55"/></svg>LabTwin</strong><small>SIMULATEUR EXPÉRIMENTAL　 /　 02</small><button id="theme">Mode clair</button></header>
+<main><section><div><small><em>●</em> SOFT　/　DONNÉES SIMULÉES</small><h1>Synchronisation respiratoire</h1></div><div class="tools"><button id="params">Réglages</button><button id="download">↓ Exporter les essais</button></div></section>
+<nav><button class="active">Chronogramme</button><button>Passations</button><button>Comparaison</button><button>Journal</button></nav>
+<div class="layout"><div><div class="kpis" id="stats"></div>
+<article id="timeline"><div class="row"><h2 id="number"></h2><span id="span" class="mono"></span></div>
+<div class="keys"><span><i style="background:var(--mint)"></i>Respiration</span><span><i style="background:var(--violet)"></i>TTL</span><span><i style="background:var(--orange)"></i>Stimulus</span></div>
+<canvas id="signal" aria-label="Cycle respiratoire, impulsion TTL et stimulation"></canvas>
+<div class="seek"><button id="prev" aria-label="Essai précédent">‹</button><input id="trial" type="range" min="1" value="1" aria-label="Essai"><button id="next" aria-label="Essai suivant">›</button></div>
+<div id="readout" class="row mono"></div><details><summary>Lecture du signal</summary><p>Le temps zéro marque la disponibilité de l’essai. Le trait vertical indique le premier passage descendant du signal par zéro. Une impulsion TTL simulée de 10 ms marque la commande. Le stimulus commence après la latence configurée. L’inspiration occupe les premiers 40 % du cycle. Un dépassement indique que le stimulus se termine pendant ou après l’expiration.</p></details></article>
+<article id="batch" hidden><div class="row"><h2>100 passations simulées</h2><button id="exportBatch">↓ CSV</button></div><canvas id="hist" aria-label="Distribution des durées des passations"></canvas><div class="row mono" id="summary"></div><p style="margin-top:14px">Les cent simulations font varier la phase initiale et la durée des cycles. P5 et P95 délimitent les 90 % centraux des durées simulées. Cette plage dépend du modèle choisi.</p></article>
+<article id="comparison" hidden><div class="row"><h2>Comparer deux scénarios</h2><button id="pin">Fixer A</button></div><div id="diff"></div></article>
+<article id="log" hidden><h2>Journal des événements</h2><p>Horodatages en millisecondes depuis le début de la passation.</p><div class="scroll"><table><thead><tr><th>Essai</th><th>Bloc</th><th>Prêt</th><th>TTL</th><th>Début</th><th>Fin</th><th>Attente</th><th>Après inspiration</th></tr></thead><tbody id="events"></tbody></table></div></article>
+<article><h2>Décomposition de la durée</h2><div id="bar" style="display:flex;height:13px;border-radius:5px;overflow:hidden;margin:16px 0"></div><div class="keys" id="parts"></div><p>Les réglages et le scénario A sont conservés dans ce navigateur. La durée totale inclut les pauses, la calibration et les délais entre essais. Elle s’arrête à la fin du dernier stimulus.</p></article></div>
+<aside id="panel"><div class="row"><h2>Protocole</h2><button id="reset">Réinitialiser</button></div><label for="profile">Profil de départ</label><select id="profile"><option>SOFT · alternance</option><option>Cycles réguliers</option><option>Passation longue</option><option disabled>Personnalisé</option></select><div id="fields"></div>
+<label for="duration">Stimuli</label><select id="duration"><option value="0">500 → 1 000 → 1 500 ms</option><option value="500">500 ms</option><option value="1000">1 000 ms</option><option value="1500">1 500 ms</option></select>
+<button id="save">Garder ce scénario comme A</button>
+<details><summary>Modèle et limites</summary><p>Chaque cycle dure 60 / fréquence secondes, multipliées par un facteur uniforme de 1 − variation à 1 + variation. La phase initiale est uniforme. Les tirages sont reproductibles à graine identique. Un délai fixe regroupe réponse et intervalle inter-essais. Les pauses de bloc s’y ajoutent.</p><p>Les profils sont illustratifs. Le modèle ne pilote aucun appareil et ne reproduit pas toutes les étapes du script SOFT. Les durées obtenues sont des estimations conditionnelles.</p></details></aside></div></main>
 <script>
-const $=id=>document.getElementById(id),opts=[['Fréquence','/min',6,30,15],['Variation des cycles','%',0,30,12],['Latence','ms',0,250,15],['Délai hors stimulus','ms',0,9000,2000,100],['Nombre d’essais','',3,360,30,3]]
-controls.innerHTML=opts.map(([n,u,a,b,v,s],i)=>'<label for=p'+i+'>'+n+'<output id=o'+i+'></output></label><input type=range id=p'+i+' min='+a+' max='+b+' value='+v+' step='+(s||1)+'>').join('')
-let rows
-function draw(){
-let [f,v,l,d,n]=opts.map((a,i)=>{let x=+$('p'+i).value;$('o'+i).value=x+' '+a[1];return x})
-trial.max=n;let t=0,j=0,F=[-60000/f,60000/f*.45];function next(){F.push(F.at(-1)+60000/f*(1+v/100*Math.sin(F.length*2.39)))}
-rows=Array.from({length:n},(_,i)=>{while(F[j]<t){if(++j===F.length)next()}let start=F[j]+l,end=start+500*(1+i%3),row=[i+1,t,F[j],start,end,F[j]-t,end-start];t=end+d;return row})
-let [k,a,h,s,e,w]=rows[trial.value-1],left=a-500,right=e+1250;while(F.at(-1)<right)next()
-num.textContent='ESSAI '+k+' / '+n;windowTime.textContent='FENÊTRE '+((right-left)/1000).toFixed(2)+' s'
-stats.innerHTML=['Attente|'+Math.round(w)+' ms','Stimulus|'+(e-s)+' ms','Série entière|'+(rows.at(-1)[4]/1000).toFixed(1)+' s'].map(z=>'<div>'+z.replace('|','<b>')+'</b></div>').join('')
-let W=plot.clientWidth,r=devicePixelRatio,c=plot.getContext('2d');plot.width=W*r;plot.height=315*r;c.scale(r,r)
-let X=m=>(m-left)/(right-left)*W
-function line(x,y,u,z,col){c.strokeStyle=col;c.beginPath();c.moveTo(x,y);c.lineTo(u,z);c.stroke()}
-c.font='11px monospace';c.fillStyle='#92abc6'
-for(let m=0;m<right-a;m+=right-left>5000||W<450?1000:500){let x=X(a+m);line(x,20,x,283,'#273752');c.fillText(m/1000+'s',x,303)}
-for(let y=35;y<260;y+=35)line(0,y,W,y,'#24344c')
-c.fillStyle='#ffae5018';c.fillRect(X(s),20,X(e)-X(s),258);c.fillStyle='#ffb762';c.fillRect(X(s),247,X(e)-X(s),22)
-line(X(h),18,X(h),280,'#52ead6');c.fillStyle='#52ead6';c.fillText('▼ INSP.',X(h)-4,13)
-j=0;c.beginPath();for(let x=0;x<W;x++){let m=left+x/W*(right-left);while(F[j+1]<=m)j++;let p=(m-F[j])/(F[j+1]-F[j]);c.lineTo(x,140+85*Math.sin(Math.PI*(p<.4?p/.4:1+(p-.4)/.6)))}c.strokeStyle='#52ead6';c.lineWidth=2.5;c.shadowBlur=8;c.shadowColor='#24b8ba';c.stroke()}
-document.oninput=window.onresize=draw;$('reset').onclick=()=>{controls.reset();trial.value=1;draw()}
-csv.onclick=()=>{let b=document.createElement('a');b.href=URL.createObjectURL(new Blob(['essai;disponible_ms;inspiration_ms;debut_ms;fin_ms;attente_ms;duree_ms\n'+rows.map(row=>row.map(Math.round).join(';')).join('\n')]));b.download='LabTwin_simulation.csv';b.click()};draw()
-</script></html>
+const $=id=>document.getElementById(id);
+const defs=[['Fréquence','/min',6,30,1],['Variation','%',0,40,1],['Latence','ms',0,300,1],['Délai entre essais','ms',0,9000,100],['Essais par bloc','',3,180,3],['Blocs','',1,12,1],['Pause entre blocs','s',0,180,5],['Calibration','s',0,180,5],['Graine','',1,999,1]];
+const presets=[[15,12,15,2000,30,1,0,0,42],[15,0,15,2000,30,1,0,0,42],[15,15,15,3000,30,6,60,120,42]];
+$('fields').innerHTML=defs.map(([label,unit,min,max,step],i)=>'<label for="p'+i+'">'+label+'<output id="o'+i+'"></output></label><input id="p'+i+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'">').join('');
+let current,run,A,idx=0,batches;
+const secs=t=>(t/1000).toFixed(1)+' s',time=t=>{let s=Math.round(t/1000);return Math.floor(s/60)+' m '+String(s%60).padStart(2,'0')+' s'},ms=t=>Math.round(t)+' ms';
+function simulate([f,v,l,d,n,b,pause,cal,seed,dur],offset=0,full=true){
+ let z=(seed+offset)>>>0;
+ function rand(){z=(Math.imul(z,1664525)+1013904223)>>>0;return z/4294967296}
+ for(let i=0;i<5;i++)rand();
+ const cycle=()=>60000/f*(1+(rand()*2-1)*v/100);
+ let period=cycle(),front=cal*1000-period*rand(),t=cal*1000,wait=0,stim=0,over=0;
+ const rows=[],F=[front-period,front];
+ function advance(){front+=period;period=cycle();if(full)F.push(front)}
+ for(let i=0;i<n*b;i++){
+   while(front<t)advance();
+   const s=front+l,len=dur||500*(1+i%3),end=s+len,out=Math.max(0,Math.min(len,end-(front+period*.4)));
+   if(full)rows.push([i+1,Math.floor(i/n)+1,t,front,s,end,front-t,out,len,front+period*.4]);
+   wait+=front-t;stim+=len;over+=Number(out>0);
+   t=end+(i+1===n*b?0:d+((i+1)%n?0:pause*1000));
+ }
+ if(full)while(front<t+2000)advance();
+ return {total:t,wait,stim,over,rows,F,parts:[wait,stim,l*n*b,d*(n*b-1),(cal+(b-1)*pause)*1000]};
+}
+function axes(id){
+ const el=$(id),w=el.clientWidth,h=el.clientHeight,r=devicePixelRatio,ctx=el.getContext('2d');
+ el.width=w*r;el.height=h*r;ctx.scale(r,r);ctx.font='11px monospace';
+ const css=getComputedStyle(document.body),color=k=>css.getPropertyValue('--'+k).trim();
+ function line(x,y,u,v,k,width=1){ctx.beginPath();ctx.strokeStyle=color(k);ctx.lineWidth=width;ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()}
+ function label(s,x,y,k='muted'){ctx.fillStyle=color(k);ctx.fillText(s,x,y)}
+ return {w,h,ctx,color,line,label};
+}
+function signal(){
+ let i=+$('trial').value-1,[k,block,a,ttl,s,e,wait,out,len,ex]=run.rows[i];
+ $('prev').disabled=!i;$('next').disabled=i===run.rows.length-1;
+ $('number').textContent='Essai '+k+' / '+run.rows.length;$('span').textContent='Bloc '+block+' · '+ms(len);
+ $('readout').innerHTML='<em>Attente '+ms(wait)+'</em><span>Début +'+ms(s-a)+'</span><span class="'+(out?'warning':'')+'">'+(out?ms(out)+' après la première inspiration':'Dans l’inspiration')+'</span>';
+ let {w,h,ctx,color,line,label}=axes('signal'),left=a-400,right=e+550,X=m=>12+(m-left)/(right-left)*(w-24),base=h*.34;
+ for(let y=22;y<h-20;y+=24)line(0,y,w,y,'line');
+ let step=[250,500,1000,2000,5000].find(v=>v*w/(right-left)>50)||5000;
+ for(let t=a;t<right;t+=step){let x=X(t);line(x,20,x,h-26,'line');if(x<w-30)label((t-a)/1000+'s',x,h-7)}
+ ctx.fillStyle=color('orange');ctx.globalAlpha=.11;ctx.fillRect(X(s),22,X(e)-X(s),h-48);ctx.globalAlpha=1;
+ line(X(ttl),19,X(ttl),h-25,'mint');label('▼ INSP.',Math.max(3,Math.min(w-50,X(ttl)-4)),15,'mint');
+ line(0,base,w,base,'muted');
+ const F=run.F;let j=0;ctx.beginPath();
+ for(let x=12;x<w-12;x++){const m=left+(x-12)/(w-24)*(right-left);while(F[j+1]<=m)j++;
+ let p=(m-F[j])/(F[j+1]-F[j]);ctx.lineTo(x,base+.213*h*Math.sin(Math.PI*(p<.4?p/.4:1+(p-.4)/.6)))}
+ ctx.lineWidth=2.3;ctx.strokeStyle=color('mint');ctx.stroke();
+ for(const [t,to,y,k] of [[ttl,ttl+10,.70,'violet'],[s,e,.86,'orange']]){
+ let yy=y*h,x=X(t),xx=Math.max(x+1.5,X(to));line(0,yy,x,yy,k);line(x,yy,x,yy-18,k,2);line(x,yy-18,xx,yy-18,k,2);line(xx,yy-18,xx,yy,k,2);line(xx,yy,w,yy,k)}
+}
+function batch(c){return Array.from({length:100},(_,i)=>simulate(c,i,false).total)}
+function quant(x){let z=[...x].sort((a,b)=>a-b);return [z[4],(z[49]+z[50])/2,z[94]]}
+function histogram(){
+ const [p,m,q]=quant(batches),lo=Math.min(...batches),hi=Math.max(...batches),bins=Array(16).fill(0);
+ batches.forEach(x=>bins[Math.min(15,Math.floor((x-lo)/(hi-lo||1)*16))]++);
+ const {w,h,ctx,color,label}=axes('hist'),dx=(w-20)/16;
+ bins.forEach((v,i)=>{const y=(h-50)*v/Math.max(...bins);ctx.fillStyle=color('mint');ctx.fillRect(10+i*dx,h-27-y,dx-3,y);if(v)label(v,10+i*dx,h-32-y)});
+ label(secs(lo),10,h-7);label(secs(hi),w-80,h-7);
+ $('summary').innerHTML='<span>P5 '+secs(p)+'</span><em>Médiane '+secs(m)+'</em><span>P95 '+secs(q)+'</span>';
+}
+function compare(){
+ const a=simulate(A),ta=quant(batch(A)),tb=quant(batches);
+ const vals=[['Passation',secs(a.total),secs(run.total)],['Médiane sur 100',secs(ta[1]),secs(tb[1])],['P95',secs(ta[2]),secs(tb[2])],['Attente cumulée',secs(a.wait),secs(run.wait)],['Dépassements',a.over+'/'+a.rows.length,run.over+'/'+run.rows.length],...defs.map(([n,u],i)=>[n,A[i]+u,current[i]+u]),['Durée',A[9]||'Alternée',current[9]||'Alternée']];
+ $('diff').innerHTML='<p>Écart médian B − A　<em>'+secs(tb[1]-ta[1])+'</em></p><div class="scroll"><table><thead><tr><th>Mesure</th><th>A · fixé</th><th>B · actuel</th></tr></thead><tbody>'+vals.map(([k,a,b])=>'<tr><td>'+k+'</td><td>'+a+'</td><td class="'+(a!==b?'active':'')+'">'+b+'</td></tr>').join('')+'</tbody></table></div><p>Modifiez les réglages pour faire varier B. Fixer A remplace le scénario de référence par les valeurs actuelles.</p>';
+}
+function paint(){
+ if(idx===0)signal();
+ if(idx===1)histogram();
+ if(idx===2)compare();
+ if(idx===3)$('events').innerHTML=run.rows.map(r=>'<tr>'+r.slice(0,8).map(x=>'<td>'+Math.round(x)+'</td>').join('')+'</tr>').join('');
+}
+function remember(){try{localStorage.setItem('labtwin.2',JSON.stringify({current,A,light:document.body.classList.contains('light')}))}catch{}}
+function update(){
+ current=defs.map(([n,u],i)=>{let x=+$('p'+i).value;$('o'+i).textContent=x+' '+u;return x});current.push(+$('duration').value);
+ if(!A)A=current.slice();run=simulate(current);batches=batch(current);$('trial').max=run.rows.length;
+ $('stats').innerHTML=[['Passation',time(run.total),run.rows.length+' essais'],['Attente moy.',secs(run.wait/run.rows.length),'Par essai'],['Dépassements',run.over+' / '+run.rows.length,'Fin après inspiration']].map(([n,x,h])=>'<div class="kpi"><small>'+n+'</small><b>'+x+'</b><p>'+h+'</p></div>').join('');
+ const names=['Attente','Stimuli','Latence','Délais','Pauses et calibration'],cols=['var(--mint)','var(--orange)','var(--violet)','#459bdb','#9ca7b1'];
+ $('bar').innerHTML=run.parts.map((x,i)=>'<div style="width:'+100*x/run.total+'%;background:'+cols[i]+'"></div>').join('');
+ $('parts').innerHTML=names.map((n,i)=>'<span><i style="background:'+cols[i]+'"></i>'+n+' '+secs(run.parts[i])+'</span>').join('');
+ paint();remember()
+}
+function profile(i){presets[i].forEach((x,j)=>$('p'+j).value=x);$('duration').value=0;$('trial').value=1;$('profile').selectedIndex=i;update()}
+function view(i){idx=i;document.querySelectorAll('nav button').forEach((b,j)=>{b.classList.toggle('active',i===j);b.setAttribute('aria-pressed',j===i)});['timeline','batch','comparison','log'].forEach((n,j)=>$(n).hidden=i!==j);paint()}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>view(i));
+$('fields').oninput=$('duration').onchange=()=>{$('profile').selectedIndex=3;update()};
+$('profile').onchange=()=>profile($('profile').selectedIndex);$('reset').onclick=()=>profile(0);
+$('trial').oninput=signal;$('next').onclick=()=>{$('trial').stepUp();signal()};$('prev').onclick=()=>{$('trial').stepDown();signal()};
+$('pin').onclick=$('save').onclick=()=>{A=current.slice();remember();view(2);$('stats').scrollIntoView()};
+$('params').onclick=()=>$('panel').scrollIntoView();
+function theme(light){document.body.classList.toggle('light',light);$('theme').textContent=light?'Mode sombre':'Mode clair'}
+$('theme').onclick=()=>{theme(!document.body.classList.contains('light'));remember();paint()};
+function exportCSV(name,head,rows){
+ const a=document.createElement('a');a.download='LabTwin_'+name+'.csv';
+ a.href=URL.createObjectURL(new Blob([head+';'+['frequence_min','variation_pct','latence_ms','delai_ms','essais_bloc','blocs','pause_s','calibration_s','graine_base','duree_ms_0_alternee'].join(';')+'\n'+rows.map(r=>[...r.map(Math.round),...current].join(';')).join('\n')],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+$('download').onclick=()=>exportCSV('essais','essai;bloc;disponible_ms;inspiration_ttl_ms;debut_ms;fin_ms;attente_ms;hors_inspiration_ms;duree_ms;expiration_ms',run.rows);
+$('exportBatch').onclick=()=>exportCSV('passations','passation;graine;total_ms',batches.map((x,i)=>[i+1,current[8]+i,x]));
+window.onresize=paint;
+let saved;
+try{saved=JSON.parse(localStorage.getItem('labtwin.2'))}catch{}
+const valid=c=>Array.isArray(c)&&c.length===10&&defs.every(([,u,l,h,s],i)=>Number.isInteger(c[i])&&c[i]>=l&&c[i]<=h&&(c[i]-l)%s===0)&&[0,500,1000,1500].includes(c[9]);
+if(valid(saved?.current)&&valid(saved?.A)){
+ A=saved.A;defs.forEach((v,i)=>$('p'+i).value=saved.current[i]);$('duration').value=saved.current[9];
+ $('profile').selectedIndex=3;theme(saved.light);update()
+}else profile(0);
+</script></body></html>

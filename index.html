@@ -1,0 +1,32 @@
+<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>LabTwin · Simulation respiratoire</title>
+<style>
+*{box-sizing:border-box}body{background:#080e19;color:#ebf3ff;margin:0 auto;width:min(1180px,93%);font:15px Arial,sans-serif;--c:#52ead6;--l:#273449}header,section,label,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}header{padding:24px 0;border-bottom:1px solid var(--l)}strong{font-size:24px;letter-spacing:-1px}i,output{color:var(--c);font-style:normal}small,output,button,footer{font:12px monospace;letter-spacing:.5px}small,footer,p{color:#a7b9d1;line-height:1.55}h1{font-size:clamp(28px,4vw,47px);letter-spacing:-1.6px;margin:12px 0}section{margin:36px 0 24px;flex-wrap:wrap}main{display:grid;grid-template-columns:1fr 300px;gap:16px}article,aside{border:1px solid var(--l);border-radius:14px;background:#101b2c;padding:22px;min-width:0}button{border:0;border-radius:6px;padding:13px 17px;background:var(--c);color:#082328;cursor:pointer;font-weight:bold}button:hover{filter:brightness(1.15)}label{margin-top:19px;font-size:14px}input{width:100%;margin:12px 0;accent-color:var(--c)}canvas{width:100%;height:315px;margin:20px 0}b{display:block;font:clamp(18px,3vw,32px) monospace;margin:7px 0}footer{flex-wrap:wrap}p{max-width:85ch;font-size:14px}aside button{background:#263950;color:white;width:100%;margin-top:15px}@media(max-width:800px){main{grid-template-columns:1fr}article{padding:14px}header small{font-size:10px}}
+</style>
+<header><strong><i>∿∿</i> LabTwin</strong><small><i>●</i> SIMULATION LOCALE　/　0.1</small></header>
+<section><div><small>SOFT　/　SYNCHRONISATION RESPIRATOIRE</small><h1>Chronogramme d’essai</h1></div><button id=csv>↓ Exporter les essais CSV</button></section>
+<main><article><footer><span><i>●</i> Respiration　 <span style="color:#ffb762">●</span> Stimulus</span><span id=windowTime></span></footer><canvas id=plot aria-label="Respiration synthétique, front descendant et durée du stimulus"></canvas><footer id=stats></footer><input aria-label="Essai affiché" type=range id=trial min=1 value=1><footer><span id=num></span><span>Déplacer pour parcourir les essais</span></footer></article><aside><small>PARAMÈTRES DU MODÈLE</small><form id=controls></form><button id=reset>Réinitialiser</button></aside></main>
+<p>Modèle simplifié et déterministe. Chaque essai attend le premier front descendant disponible, puis applique la latence choisie. Les durées de 500, 1 000 et 1 500 ms alternent. Le délai hors stimulation regroupe réponse et intervalle inter-essais, sauf après le dernier stimulus. Les pauses et la calibration sont exclues.</p>
+<details><summary>Comment lire le signal ?</summary><p>Le passage de la courbe sous zéro marque l’inspiration simulée. La bande orange indique la stimulation. La période des cycles varie selon une sinusoïde autour de 60 / fréquence. Les valeurs initiales servent d’exemple. Aucun appareil connecté ni signal mesuré.</p></details>
+<script>
+const $=id=>document.getElementById(id),opts=[['Fréquence','/min',6,30,15],['Variation des cycles','%',0,30,12],['Latence','ms',0,250,15],['Délai hors stimulus','ms',0,9000,2000,100],['Nombre d’essais','',3,360,30,3]]
+controls.innerHTML=opts.map(([n,u,a,b,v,s],i)=>'<label for=p'+i+'>'+n+'<output id=o'+i+'></output></label><input type=range id=p'+i+' min='+a+' max='+b+' value='+v+' step='+(s||1)+'>').join('')
+let rows
+function draw(){
+let [f,v,l,d,n]=opts.map((a,i)=>{let x=+$('p'+i).value;$('o'+i).value=x+' '+a[1];return x})
+trial.max=n;let t=0,j=0,F=[-60000/f,60000/f*.45];function next(){F.push(F.at(-1)+60000/f*(1+v/100*Math.sin(F.length*2.39)))}
+rows=Array.from({length:n},(_,i)=>{while(F[j]<t){if(++j===F.length)next()}let start=F[j]+l,end=start+500*(1+i%3),row=[i+1,t,F[j],start,end,F[j]-t,end-start];t=end+d;return row})
+let [k,a,h,s,e,w]=rows[trial.value-1],left=a-500,right=e+1250;while(F.at(-1)<right)next()
+num.textContent='ESSAI '+k+' / '+n;windowTime.textContent='FENÊTRE '+((right-left)/1000).toFixed(2)+' s'
+stats.innerHTML=['Attente|'+Math.round(w)+' ms','Stimulus|'+(e-s)+' ms','Série entière|'+(rows.at(-1)[4]/1000).toFixed(1)+' s'].map(z=>'<div>'+z.replace('|','<b>')+'</b></div>').join('')
+let W=plot.clientWidth,r=devicePixelRatio,c=plot.getContext('2d');plot.width=W*r;plot.height=315*r;c.scale(r,r)
+let X=m=>(m-left)/(right-left)*W
+function line(x,y,u,z,col){c.strokeStyle=col;c.beginPath();c.moveTo(x,y);c.lineTo(u,z);c.stroke()}
+c.font='11px monospace';c.fillStyle='#92abc6'
+for(let m=0;m<right-a;m+=right-left>5000||W<450?1000:500){let x=X(a+m);line(x,20,x,283,'#273752');c.fillText(m/1000+'s',x,303)}
+for(let y=35;y<260;y+=35)line(0,y,W,y,'#24344c')
+c.fillStyle='#ffae5018';c.fillRect(X(s),20,X(e)-X(s),258);c.fillStyle='#ffb762';c.fillRect(X(s),247,X(e)-X(s),22)
+line(X(h),18,X(h),280,'#52ead6');c.fillStyle='#52ead6';c.fillText('▼ INSP.',X(h)-4,13)
+j=0;c.beginPath();for(let x=0;x<W;x++){let m=left+x/W*(right-left);while(F[j+1]<=m)j++;let p=(m-F[j])/(F[j+1]-F[j]);c.lineTo(x,140+85*Math.sin(Math.PI*(p<.4?p/.4:1+(p-.4)/.6)))}c.strokeStyle='#52ead6';c.lineWidth=2.5;c.shadowBlur=8;c.shadowColor='#24b8ba';c.stroke()}
+document.oninput=window.onresize=draw;$('reset').onclick=()=>{controls.reset();trial.value=1;draw()}
+csv.onclick=()=>{let b=document.createElement('a');b.href=URL.createObjectURL(new Blob(['essai;disponible_ms;inspiration_ms;debut_ms;fin_ms;attente_ms;duree_ms\n'+rows.map(row=>row.map(Math.round).join(';')).join('\n')]));b.download='LabTwin_simulation.csv';b.click()};draw()
+</script></html>
